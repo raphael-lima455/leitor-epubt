@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-# leitor-epubt
-Leitor de EPUB em HTML que lê o livro em voz alta, com destaque do texto, controle de velocidade e busca em todos os capítulos.
-=======
 # Leitor de EPUB em voz alta
 
 Leitor de EPUB em um único arquivo HTML que lê o livro em voz alta usando as vozes do próprio navegador, destacando o texto enquanto lê.
