@@ -13,13 +13,6 @@ Leitor de EPUB em um único arquivo HTML que lê o livro em voz alta usando as v
 - Tenta outra voz em português se a escolhida não responder
 - Modo claro e escuro
 
-## Como usar
-
-1. Baixe o arquivo `leitor-epub-voz.html`.
-2. Abra no navegador, com internet.
-3. Clique em **Abrir EPUB** e escolha o livro.
-4. Clique em uma palavra para começar a ouvir.
-
 ## Atalhos
 
 | Tecla | Ação |
