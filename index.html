@@ -65,7 +65,7 @@ const $=id=>document.getElementById(id), synth=window.speechSynthesis;
 const log=(...a)=>console.log('[TTS]',...a);
 addEventListener('error',e=>log('ERRO JS:',e.message,'linha',e.lineno));
 log('página carregada. tem speechSynthesis?',!!synth,'| dentro de iframe?',self!==top,'|',navigator.userAgent);
-let zip, chapters=[], words=[], pos=0, playing=false, run=0, timer, voices=[];
+let zip, chapters=[], words=[], pos=0, playing=false, run=0, timer, voices=[], voicePicked=false, resumePump;
 
 function loadVoices(){
   if(!synth) return;
@@ -73,9 +73,21 @@ function loadVoices(){
   voices=synth.getVoices().slice().sort((a,b)=>score(b)-score(a));
   log('vozes encontradas:',voices.length,voices.filter(v=>/^pt/i.test(v.lang)).map(v=>v.name+(v.localService?' (local)':' (online)')).join(', ')||'nenhuma em português');
   $('voice').replaceChildren(...voices.map(v=>new Option(v.name+' ('+v.lang+')',v.voiceURI)));
-  if(voices.some(v=>v.voiceURI===keep)) $('voice').value=keep;
+  const luciana=voices.find(v=>/luciana/i.test(v.name));
+  if(voicePicked&&voices.some(v=>v.voiceURI===keep)) $('voice').value=keep;
+  else if(luciana) $('voice').value=luciana.voiceURI;
 }
-const score=v=>(/^pt[-_]BR/i.test(v.lang)?4:/^pt/i.test(v.lang)?2:0)+(/natural|neural|premium|enhanced/i.test(v.name)?1:0);
+/* Luciana/Google funcionam no Chrome; Eddy/Flo/etc. aparecem no macOS mas muitas vezes não falam no navegador */
+const score=v=>{
+  let n=(/^pt[-_]BR/i.test(v.lang)?8:/^pt/i.test(v.lang)?5:0);
+  if(/luciana/i.test(v.name)) n+=20;
+  else if(/joana|google/i.test(v.name)) n+=6;
+  if(/natural|neural|premium|enhanced/i.test(v.name)) n+=2;
+  if(v.localService) n+=1;
+  if(/\((português|portuguese)/i.test(v.name)||/eddy|flo|reed|rocko|sandy|shelley|grandma|grandpa/i.test(v.name)) n-=10;
+  return n;
+};
+if(self!==top) $('msg').textContent='Para ouvir, abra esta página numa aba do Chrome, Edge ou Safari — o preview em iframe costuma bloquear a voz.';
 if(synth){loadVoices();synth.onvoiceschanged=loadVoices}else $('msg').textContent='Este navegador não tem voz. Tente o Edge ou o Chrome.';
 
 const xml=async(p,type='application/xml')=>{
@@ -154,12 +166,12 @@ function mark(i){
 function start(i){
   log('start: palavra',i,words[i]?.t,'| total',words.length,'| speaking',synth?.speaking,'pending',synth?.pending,'paused',synth?.paused);
   if(!synth||!words[i]) return;
-  const busy=synth.speaking||synth.pending;
   run++; clearTimeout(timer); synth.cancel();
   playing=true; $('play').textContent='Pausar';
-  /* o Chrome pode ficar mudo se falar logo depois de cancelar */
+  if(!resumePump) resumePump=setInterval(()=>{if(playing&&synth) synth.resume()},8000);
+  /* Chrome engole speak() se vier imediatamente após cancel(), mesmo parado */
   const id=run;
-  if(busy) setTimeout(()=>{if(id===run)speak(i,id)},100); else speak(i,id);
+  setTimeout(()=>{if(id===run)speak(i,id)},120);
 }
 
 /* fala uma frase por vez: evita que o navegador corte textos longos */
@@ -182,7 +194,12 @@ function speak(i,id,retry){
     const next=run; $('msg').textContent='Essa voz não respondeu. Tentando outra…';
     setTimeout(()=>{if(next===run)speak(i,next,tried)},150);
   };
-  setTimeout(()=>{if(!started)fail('sem resposta')},4000);
+  setTimeout(()=>{
+    if(id!==run||started) return;
+    if(synth.speaking||synth.pending){started=true;return}
+    if(synth.paused){synth.resume();return}
+    fail('sem resposta');
+  },4000);
   /* vozes sem marcação de palavra: estima o tempo pelo tamanho */
   const guess=k=>{
     if(id!==run||real||k>=end) return;
@@ -202,15 +219,27 @@ function speak(i,id,retry){
     clearTimeout(timer);
     if(end<words.length) return speak(end,id);
     const next=+$('chap').value+1;
-    if(next<chapters.length){show(next);speak(0,id)} else stop();
+    if(next<chapters.length){show(next);speak(0,id)} else {stop(); pos=0;}
   };
-  u.onerror=e=>{log('onerror:',e.error,'| id atual?',id===run); fail(e.error)};
+  u.onerror=e=>{
+    log('onerror:',e.error,'| id atual?',id===run);
+    if(e.error==='interrupted'||e.error==='canceled') return;
+    fail(e.error);
+  };
   log('speak: voz',u.voice?.name||'padrão',u.lang,'| volume',u.volume,'velocidade',u.rate,'| texto:',text.slice(0,60));
   window.utterance=u; synth.resume(); synth.speak(u);
-  setTimeout(()=>log('500ms depois: speaking',synth.speaking,'pending',synth.pending,'paused',synth.paused,'começou?',started),500);
+  setTimeout(()=>{
+    log('500ms depois: speaking',synth.speaking,'pending',synth.pending,'paused',synth.paused,'começou?',started);
+    if(id!==run||started||synth.speaking||synth.pending) return;
+    log('ainda mudo, tentando speak de novo');
+    synth.resume(); synth.speak(u);
+  },500);
 }
 
-function stop(){run++;clearTimeout(timer);synth?.cancel();playing=false;$('play').textContent='Ouvir'}
+function stop(){
+  run++;clearTimeout(timer);synth?.cancel();playing=false;$('play').textContent='Ouvir';
+  if(resumePump){clearInterval(resumePump);resumePump=null}
+}
 
 $('play').onclick=()=>playing?stop():start(pos);
 $('chap').onchange=e=>{stop();show(+e.target.value)};
@@ -222,7 +251,8 @@ function labels(){
 let wait;
 function apply(){clearTimeout(wait);wait=setTimeout(()=>{if(playing)start(pos)},250)}
 $('rate').oninput=$('vol').oninput=labels;
-$('rate').onchange=$('vol').onchange=$('pitch').onchange=$('voice').onchange=apply;
+$('rate').onchange=$('vol').onchange=$('pitch').onchange=apply;
+$('voice').onchange=e=>{if(e.isTrusted) voicePicked=true; apply()};
 const norm=t=>t.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 function search(){
   const q=norm($('q').value.trim().replace(/\s+/g,' ')), box=$('hits');
