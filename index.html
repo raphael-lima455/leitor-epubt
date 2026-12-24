@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leitor de EPUB em voz alta</title>
+<meta name="claude:search" content="Leitor de EPUB que lê o livro em voz alta no navegador. Você abre um arquivo, toca em qualquer palavra para começar dali, acompanha o destaque palavra por palavra e ajusta voz e velocidade. Funciona como um audiolivro com texto sincronizado.">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#eef1f4;--page:#fff;--ink:#17233b;--soft:#5b677d;--mark:#ffe14d;--markink:#17233b;--sent:#fff5bd;--line:#d5dbe3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101726;--page:#172033;--ink:#e4e9f2;--soft:#9ba7bd;--sent:#3a3b2c;--line:#2c3850}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101726;--page:#172033;--ink:#e4e9f2;--soft:#9ba7bd;--sent:#3a3b2c;--line:#2c3850}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+header,footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:10px 14px}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--page);border-top:1px solid var(--line);padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+button,select,.file{font:inherit;color:var(--ink);background:var(--page);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer;max-width:100%}
+#play{background:var(--mark);color:var(--markink);border-color:var(--mark);font-weight:600;min-width:100px}
+:focus-visible,.file:focus-within{outline:3px solid #4a7dff}
+.file input{position:absolute;opacity:0;width:1px}
+#chap{max-width:min(100%,360px)}
+main{max-width:68ch;margin:0 auto 300px;background:var(--page);padding:28px 22px;font:19px/1.8 Literata,Georgia,serif;min-height:55vh}
+main h2{font-size:1.3em;line-height:1.3}
+.w{cursor:pointer;border-radius:3px}
+.s{background:var(--sent)}
+.w.on{background:var(--mark);color:var(--markink);box-shadow:0 0 0 2px var(--mark)}
+#now{width:100%;text-align:center;font:600 26px Literata,Georgia,serif;min-height:34px}
+#msg{width:100%;text-align:center;color:var(--soft);font-size:13px}
+#side{position:fixed;z-index:5;top:env(safe-area-inset-top,0px);bottom:0;left:0;width:min(300px,86vw);box-sizing:border-box;overflow:auto;padding:12px;background:var(--page);border-right:1px solid var(--line)}
+#side[hidden]{display:none}
+#q{width:100%;box-sizing:border-box;font:inherit;padding:8px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+#hits button{display:block;width:100%;text-align:left;margin-top:6px}
+#hits h3{font-size:13px;margin:14px 0 0}
+#count{color:var(--soft);font-size:13px;margin-top:8px}
+@media(min-width:900px){body.searching{padding-left:300px}body.searching footer{left:300px}}
+</style>
+</head>
+<body>
+<aside id="side" hidden aria-label="Busca no livro">
+ <button id="close" style="display:block;margin:0 0 8px auto">✕ Fechar</button>
+ <input type="search" id="q" placeholder="Buscar em todos os capítulos">
+ <div id="count" role="status"></div>
+ <div id="hits"></div>
+</aside>
+<header>
+ <button id="find">Buscar</button>
+ <label class="file">Abrir EPUB<input type="file" id="file" accept=".epub,application/epub+zip"></label>
+ <select id="chap" aria-label="Capítulo" hidden></select>
+</header>
+<main id="book">Abra um arquivo .epub. Depois, toque em qualquer palavra para ouvir a partir dela.</main>
+<footer>
+ <div id="now" aria-hidden="true"></div>
+ <button id="play">Ouvir</button>
+ <select id="voice" aria-label="Voz"></select>
+ <label>Velocidade <input type="range" id="rate" min="0.5" max="3" step="0.1" value="1"> <span id="rv">1,0×</span></label>
+ <label>Volume <input type="range" id="vol" min="0" max="1" step="0.1" value="1"> <span id="vv">100%</span></label>
+ <label>Tom <input type="range" id="pitch" min="0.5" max="1.5" step="0.1" value="1"></label>
+ <span id="pg" role="status">Página –</span>
+ <div style="width:100%;text-align:center;color:var(--soft);font-size:12px">P: ouvir ou pausar. ← →: velocidade. ↑ ↓: volume.</div>
+ <div id="msg"></div>
+</footer>
+<script>
+const $=id=>document.getElementById(id), synth=window.speechSynthesis;
+const log=(...a)=>console.log('[TTS]',...a);
+addEventListener('error',e=>log('ERRO JS:',e.message,'linha',e.lineno));
+log('página carregada. tem speechSynthesis?',!!synth,'| dentro de iframe?',self!==top,'|',navigator.userAgent);
+let zip, chapters=[], words=[], pos=0, playing=false, run=0, timer, voices=[];
+
+function loadVoices(){
+  if(!synth) return;
+  const keep=$('voice').value;
+  voices=synth.getVoices().slice().sort((a,b)=>score(b)-score(a));
+  log('vozes encontradas:',voices.length,voices.filter(v=>/^pt/i.test(v.lang)).map(v=>v.name+(v.localService?' (local)':' (online)')).join(', ')||'nenhuma em português');
+  $('voice').replaceChildren(...voices.map(v=>new Option(v.name+' ('+v.lang+')',v.voiceURI)));
+  if(voices.some(v=>v.voiceURI===keep)) $('voice').value=keep;
+}
+const score=v=>(/^pt[-_]BR/i.test(v.lang)?4:/^pt/i.test(v.lang)?2:0)+(/natural|neural|premium|enhanced/i.test(v.name)?1:0);
+if(synth){loadVoices();synth.onvoiceschanged=loadVoices}else $('msg').textContent='Este navegador não tem voz. Tente o Edge ou o Chrome.';
+
+const xml=async(p,type='application/xml')=>{
+  const f=zip.file(p); if(!f) throw new Error('Arquivo ausente: '+p);
+  return new DOMParser().parseFromString(await f.async('string'),type);
+};
+const tags=(d,n)=>[...d.getElementsByTagNameNS('*',n)];
+
+$('file').onchange=async e=>{
+  const file=e.target.files[0]; if(!file) return;
+  stop(); $('book').textContent='Abrindo…';
+  try{
+    zip=await JSZip.loadAsync(file);
+    const root=tags(await xml('META-INF/container.xml'),'rootfile')[0].getAttribute('full-path');
+    const opf=await xml(root);
+    const items=Object.fromEntries(tags(opf,'item').map(i=>[i.getAttribute('id'),i.getAttribute('href')]));
+    chapters=[];
+    for(const ref of tags(opf,'itemref')){
+      const href=items[ref.getAttribute('idref')]; if(!href) continue;
+      const path=decodeURIComponent(new URL(href,'http://x/'+root).pathname.slice(1));
+      const doc=await xml(path,'text/html');
+      const sel='h1,h2,h3,h4,h5,h6,p,li,blockquote,div,pre,td';
+      let blocks=[...doc.body.querySelectorAll(sel)].filter(el=>!el.querySelector(sel));
+      if(!blocks.length) blocks=[doc.body];
+      const parts=blocks.map(el=>({h:/^H\d/.test(el.tagName),t:el.textContent.replace(/\s+/g,' ').trim()})).filter(b=>b.t);
+      if(parts.length) chapters.push({title:(parts.find(b=>b.h)||parts[0]).t.slice(0,60),parts});
+    }
+    if(!chapters.length) throw new Error('nenhum texto encontrado');
+    $('chap').replaceChildren(...chapters.map((c,i)=>new Option((i+1)+'. '+c.title,i)));
+    $('chap').hidden=false;
+    show(0);
+  }catch(err){
+    $('chap').hidden=true; words=[];
+    $('book').textContent='Não consegui abrir este EPUB ('+err.message+'). Verifique se o arquivo não tem proteção DRM.';
+  }
+};
+
+function show(n){
+  words=[]; pos=0; $('now').textContent=''; $('chap').value=n;
+  let sentence=0;
+  $('book').replaceChildren(...chapters[n].parts.map(b=>{
+    const el=document.createElement(b.h?'h2':'p');
+    for(const t of b.t.split(' ')){
+      const s=document.createElement('span'); s.className='w'; s.textContent=t;
+      const i=words.length;
+      s.onclick=()=>start(i);
+      words.push({el:s,t,s:sentence});
+      el.append(s,' ');
+      if(/[.!?…]["”’»)]*$/.test(t)||words.length-i>60) sentence++;
+    }
+    sentence++;
+    return el;
+  }));
+  scrollTo(0,0); page();
+}
+
+/* EPUB não tem páginas fixas: contamos uma a cada 250 palavras do livro */
+function page(){
+  const n=+$('chap').value, size=c=>c.parts.reduce((a,b)=>a+b.t.split(' ').length,0);
+  const before=chapters.slice(0,n).reduce((a,c)=>a+size(c),0);
+  const total=chapters.reduce((a,c)=>a+size(c),0);
+  $('pg').textContent='Página '+(Math.floor((before+pos)/250)+1)+' de '+Math.ceil(total/250);
+}
+
+function mark(i){
+  const old=words[pos], w=words[i];
+  old?.el.classList.remove('on');
+  if(!old||old.s!==w.s||!w.el.classList.contains('s')){
+    words.forEach(x=>x.el.classList.toggle('s',x.s===w.s));
+  }
+  pos=i; w.el.classList.add('on'); $('now').textContent=w.t; page();
+  const r=w.el.getBoundingClientRect();
+  if(r.top<60||r.bottom>innerHeight-310) w.el.scrollIntoView({block:'center'});
+}
+
+function start(i){
+  log('start: palavra',i,words[i]?.t,'| total',words.length,'| speaking',synth?.speaking,'pending',synth?.pending,'paused',synth?.paused);
+  if(!synth||!words[i]) return;
+  const busy=synth.speaking||synth.pending;
+  run++; clearTimeout(timer); synth.cancel();
+  playing=true; $('play').textContent='Pausar';
+  /* o Chrome pode ficar mudo se falar logo depois de cancelar */
+  const id=run;
+  if(busy) setTimeout(()=>{if(id===run)speak(i,id)},100); else speak(i,id);
+}
+
+/* fala uma frase por vez: evita que o navegador corte textos longos */
+function speak(i,id,retry){
+  let end=i; const offs=[]; let text='';
+  while(end<words.length&&words[end].s===words[i].s){offs.push(text.length);text+=words[end].t+' ';end++}
+  const u=new SpeechSynthesisUtterance(text), v=voices.find(v=>v.voiceURI===$('voice').value);
+  if(v){u.voice=v;u.lang=v.lang}else u.lang='pt-BR';
+  u.rate=+$('rate').value; u.volume=+$('vol').value; u.pitch=+$('pitch').value;
+  let real=false, started=false;
+  const fail=why=>{
+    if(id===run) log('FALHA:',why,'| segunda tentativa?',!!retry);
+    if(id!==run) return;
+    const tried=[...(retry||[]),u.voice?.voiceURI];
+    /* tenta outra voz em português, nunca uma que já falhou (Google primeiro) */
+    const other=voices.filter(v=>/^pt/i.test(v.lang)&&!tried.includes(v.voiceURI)).sort((a,b)=>/google/i.test(b.name)-/google/i.test(a.name))[0];
+    if(!other||tried.length>=3){stop(); $('msg').textContent='O navegador não iniciou nenhuma voz ('+why+'). Feche o navegador por completo e abra de novo.'; return}
+    $('voice').value=other.voiceURI; log('tentando outra voz:',other.name);
+    run++; clearTimeout(timer); synth.cancel();
+    const next=run; $('msg').textContent='Essa voz não respondeu. Tentando outra…';
+    setTimeout(()=>{if(next===run)speak(i,next,tried)},150);
+  };
+  setTimeout(()=>{if(!started)fail('sem resposta')},4000);
+  /* vozes sem marcação de palavra: estima o tempo pelo tamanho */
+  const guess=k=>{
+    if(id!==run||real||k>=end) return;
+    mark(k);
+    timer=setTimeout(()=>guess(k+1),(words[k].t.length*65+90)/u.rate);
+  };
+  u.onstart=()=>{if(id!==run)return; started=true; $('msg').textContent=''; log('onstart: a voz começou'); mark(i); timer=setTimeout(()=>guess(i),600)};
+  u.onboundary=e=>{
+    if(id!==run||(e.name&&e.name!=='word')) return;
+    real=started=true; clearTimeout(timer);
+    let k=offs.length-1; while(k>0&&offs[k]>e.charIndex) k--;
+    mark(i+k);
+  };
+  u.onend=()=>{
+    log('onend','| id atual?',id===run);
+    if(id!==run) return;
+    clearTimeout(timer);
+    if(end<words.length) return speak(end,id);
+    const next=+$('chap').value+1;
+    if(next<chapters.length){show(next);speak(0,id)} else stop();
+  };
+  u.onerror=e=>{log('onerror:',e.error,'| id atual?',id===run); fail(e.error)};
+  log('speak: voz',u.voice?.name||'padrão',u.lang,'| volume',u.volume,'velocidade',u.rate,'| texto:',text.slice(0,60));
+  window.utterance=u; synth.resume(); synth.speak(u);
+  setTimeout(()=>log('500ms depois: speaking',synth.speaking,'pending',synth.pending,'paused',synth.paused,'começou?',started),500);
+}
+
+function stop(){run++;clearTimeout(timer);synth?.cancel();playing=false;$('play').textContent='Ouvir'}
+
+$('play').onclick=()=>playing?stop():start(pos);
+$('chap').onchange=e=>{stop();show(+e.target.value)};
+function labels(){
+  $('rv').textContent=(+$('rate').value).toFixed(1).replace('.',',')+'×';
+  $('vv').textContent=Math.round($('vol').value*100)+'%';
+}
+/* espera um instante antes de retomar, para várias teclas seguidas não engasgarem */
+let wait;
+function apply(){clearTimeout(wait);wait=setTimeout(()=>{if(playing)start(pos)},250)}
+$('rate').oninput=$('vol').oninput=labels;
+$('rate').onchange=$('vol').onchange=$('pitch').onchange=$('voice').onchange=apply;
+const norm=t=>t.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+function search(){
+  const q=norm($('q').value.trim().replace(/\s+/g,' ')), box=$('hits');
+  box.replaceChildren(); $('count').textContent='';
+  if(!chapters.length){$('count').textContent='Abra um livro primeiro.';return}
+  if(q.length<2) return;
+  let total=0, found=0;
+  chapters.forEach((c,n)=>{
+    const list=c.parts.map(p=>p.t).join(' ').split(' '), flat=list.map(norm), text=flat.join(' ');
+    let at=text.indexOf(q), shown=0, here=0, word=0, from=0;
+    while(at>=0){
+      here++;
+      while(from+flat[word].length<at){from+=flat[word].length+1;word++}
+      if(shown<20){
+        if(!shown){const h=document.createElement('h3');h.textContent=(n+1)+'. '+c.title;box.append(h)}
+        const b=document.createElement('button'), i=word;
+        b.textContent='…'+list.slice(Math.max(0,i-4),i+q.split(' ').length+5).join(' ')+'…';
+        b.onclick=()=>go(n,i);
+        box.append(b); shown++;
+      }
+      at=text.indexOf(q,at+q.length);
+    }
+    if(here){total+=here;found++}
+  });
+  $('count').textContent=total?total+' resultado(s) em '+found+' capítulo(s). Até 20 por capítulo.':'Nenhum capítulo tem esse trecho.';
+}
+function go(n,i){
+  stop(); show(n); mark(i);
+  words[i].el.scrollIntoView({block:'center'});
+  if(innerWidth<900) side(false);
+}
+function side(open){$('side').hidden=!open;document.body.classList.toggle('searching',open);if(open)$('q').focus()}
+$('find').onclick=()=>side($('side').hidden);
+$('close').onclick=()=>side(false);
+$('q').oninput=search;
+$('file').addEventListener('change',()=>{$('q').value='';$('hits').replaceChildren();$('count').textContent=''});
+
+addEventListener('keydown',e=>{
+  if(e.target.id==='q'){if(e.key==='Escape')side(false);return}
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  const step={ArrowRight:['rate',1],ArrowLeft:['rate',-1],ArrowUp:['vol',1],ArrowDown:['vol',-1]}[e.key];
+  if(e.key.toLowerCase()==='p'){e.preventDefault(); if(!e.repeat&&words.length)$('play').onclick()}
+  else if(step){
+    e.preventDefault();
+    step[1]>0?$(step[0]).stepUp():$(step[0]).stepDown();
+    labels(); apply();
+  }
+},true);
+addEventListener('pagehide',stop);
+</script>
+</body>
+</html>
