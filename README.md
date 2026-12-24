@@ -42,4 +42,3 @@ Leitor de EPUB em um único arquivo HTML que lê o livro em voz alta usando as v
 - Algumas vozes não informam a palavra atual; nesses casos o destaque é estimado.
 - EPUBs com DRM não são suportados.
 - Imagens e a formatação original do livro não são exibidas.
->>>>>>> 7ae85ce (First commit)
