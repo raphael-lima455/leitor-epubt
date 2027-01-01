@@ -34,7 +34,9 @@
       codeLabel: 'Código',
       copyCode: 'Copiar',
       copiedCode: 'Copiado!',
-      copyFail: 'Falha ao copiar'
+      copyFail: 'Falha ao copiar',
+      missingFile: p => 'Arquivo ausente: ' + p,
+      noResponse: 'sem resposta'
     },
     en: {
       title: 'EPUB reader, read aloud',
@@ -70,11 +72,29 @@
       codeLabel: 'Code',
       copyCode: 'Copy',
       copiedCode: 'Copied!',
-      copyFail: 'Copy failed'
+      copyFail: 'Copy failed',
+      missingFile: p => 'Missing file: ' + p,
+      noResponse: 'no response'
     }
   };
 
-  let lang = localStorage.getItem('ui-lang') === 'en' ? 'en' : 'pt';
+  function readSavedLang() {
+    try {
+      return localStorage.getItem('ui-lang') === 'en' ? 'en' : 'pt';
+    } catch {
+      return 'pt';
+    }
+  }
+
+  function saveLang(value) {
+    try {
+      localStorage.setItem('ui-lang', value);
+    } catch {
+      /* ignora falha de armazenamento em modo restrito */
+    }
+  }
+
+  let lang = readSavedLang();
   const t = k => STR[lang][k];
 
   function applyI18n() {
@@ -112,7 +132,7 @@
     global.App.labels();
     global.App.refreshDynamicLabels?.();
     if ($('q').value.trim().length >= 2) global.BookSearch.search();
-    localStorage.setItem('ui-lang', lang);
+    saveLang(lang);
   }
 
   function init() {

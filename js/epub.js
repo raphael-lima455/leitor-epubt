@@ -153,7 +153,7 @@
 
   async function readXml(zip, path, type = 'application/xml') {
     const entry = findZipEntry(zip, path);
-    if (!entry) throw new Error('Arquivo ausente: ' + path);
+    if (!entry) throw new Error(global.I18n.t('missingFile')(path));
     return new DOMParser().parseFromString(await entry.async('string'), type);
   }
 

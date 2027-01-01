@@ -155,7 +155,7 @@
         synth.resume();
         return;
       }
-      fail('sem resposta');
+      fail(t('noResponse'));
     }, 4000);
 
     /* vozes sem marcação de palavra: estima o tempo pelo tamanho */
