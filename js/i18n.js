@@ -1,0 +1,121 @@
+(function (global) {
+  const STR = {
+    pt: {
+      title: 'Leitor de EPUB em voz alta',
+      find: 'Buscar',
+      close: '✕ Fechar',
+      searchPh: 'Buscar em todos os capítulos',
+      open: 'Abrir EPUB',
+      chapter: 'Capítulo',
+      side: 'Busca no livro',
+      lang: 'Idioma',
+      empty: 'Abra um arquivo .epub. Depois, toque em qualquer palavra para ouvir a partir dela.',
+      play: 'Ouvir',
+      pause: 'Pausar',
+      voice: 'Voz',
+      rate: 'Velocidade',
+      vol: 'Volume',
+      pitch: 'Tom',
+      page: (a, b) => 'Página ' + a + ' de ' + b,
+      pageEmpty: 'Página –',
+      keys: 'P: ouvir ou pausar. ← →: velocidade. ↑ ↓: volume.',
+      opening: 'Abrindo…',
+      noText: 'nenhum texto encontrado',
+      openFail: e => 'Não consegui abrir este EPUB (' + e + '). Verifique se o arquivo não tem proteção DRM.',
+      noVoice: 'Este navegador não tem voz. Tente o Edge ou o Chrome.',
+      iframe: 'Para ouvir, abra esta página numa aba do Chrome, Edge ou Safari — o preview em iframe costuma bloquear a voz.',
+      voiceFail: w => 'O navegador não iniciou nenhuma voz (' + w + '). Feche o navegador por completo e abra de novo.',
+      voiceRetry: 'Essa voz não respondeu. Tentando outra…',
+      searchFirst: 'Abra um livro primeiro.',
+      searchCount: (n, c) => n + ' resultado(s) em ' + c + ' capítulo(s). Até 20 por capítulo.',
+      searchNone: 'Nenhum capítulo tem esse trecho.'
+    },
+    en: {
+      title: 'EPUB reader, read aloud',
+      find: 'Search',
+      close: '✕ Close',
+      searchPh: 'Search every chapter',
+      open: 'Open EPUB',
+      chapter: 'Chapter',
+      side: 'Search the book',
+      lang: 'Language',
+      empty: 'Open an .epub file. Then tap any word to listen from there.',
+      play: 'Listen',
+      pause: 'Pause',
+      voice: 'Voice',
+      rate: 'Speed',
+      vol: 'Volume',
+      pitch: 'Pitch',
+      page: (a, b) => 'Page ' + a + ' of ' + b,
+      pageEmpty: 'Page –',
+      keys: 'P: listen or pause. ← →: speed. ↑ ↓: volume.',
+      opening: 'Opening…',
+      noText: 'no text found',
+      openFail: e => 'Could not open this EPUB (' + e + '). Check that the file is not DRM-protected.',
+      noVoice: 'This browser has no voice. Try Edge or Chrome.',
+      iframe: 'To hear the book, open this page in a Chrome, Edge, or Safari tab — the iframe preview often blocks speech.',
+      voiceFail: w => 'The browser did not start any voice (' + w + '). Quit the browser completely and open it again.',
+      voiceRetry: 'That voice did not respond. Trying another…',
+      searchFirst: 'Open a book first.',
+      searchCount: (n, c) => n + ' result(s) in ' + c + ' chapter(s). Up to 20 per chapter.',
+      searchNone: 'No chapter contains that passage.'
+    }
+  };
+
+  let lang = localStorage.getItem('ui-lang') === 'en' ? 'en' : 'pt';
+  const t = k => STR[lang][k];
+
+  function applyI18n() {
+    const { $, chapters, playing, synth } = global.App;
+    document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR';
+    document.title = t('title');
+    $('side').setAttribute('aria-label', t('side'));
+    $('close').textContent = t('close');
+    $('q').placeholder = t('searchPh');
+    $('find').textContent = t('find');
+    $('lbl-open').textContent = t('open');
+    $('chap').setAttribute('aria-label', t('chapter'));
+    $('voice').setAttribute('aria-label', t('voice'));
+    $('lang').setAttribute('aria-label', t('lang'));
+    $('lbl-rate').textContent = t('rate');
+    $('lbl-vol').textContent = t('vol');
+    $('lbl-pitch').textContent = t('pitch');
+    $('keys').textContent = t('keys');
+    $('play').textContent = playing ? t('pause') : t('play');
+
+    if (!chapters.length) {
+      $('book').textContent = t('empty');
+    } else {
+      global.App.page();
+    }
+
+    if (!synth) {
+      $('msg').textContent = t('noVoice');
+    } else if (self !== top) {
+      $('msg').textContent = t('iframe');
+    }
+
+    global.App.labels();
+    if ($('q').value.trim().length >= 2) global.BookSearch.search();
+    localStorage.setItem('ui-lang', lang);
+  }
+
+  function init() {
+    const sel = global.App.$('lang');
+    sel.replaceChildren(new Option('Português', 'pt'), new Option('English', 'en'));
+    sel.value = lang;
+    sel.onchange = () => {
+      lang = sel.value;
+      applyI18n();
+    };
+    applyI18n();
+  }
+
+  global.I18n = {
+    STR,
+    getLang: () => lang,
+    t,
+    applyI18n,
+    init
+  };
+})(window);
