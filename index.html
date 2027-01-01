@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/sidebar.css">
+<link rel="stylesheet" href="css/content.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 <script src="js/i18n.js" defer></script>
 <script src="js/epub.js" defer></script>
@@ -32,6 +33,12 @@
 </header>
 
 <main id="book"></main>
+
+<div id="lightbox" hidden role="dialog" aria-modal="true">
+  <button id="lightbox-close" type="button"></button>
+  <img id="lightbox-img" alt="">
+  <div id="lightbox-cap"></div>
+</div>
 
 <footer>
   <div id="now" aria-hidden="true"></div>

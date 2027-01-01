@@ -21,6 +21,18 @@
   addEventListener('error', e => log('ERRO JS:', e.message, 'linha', e.lineno));
   log('página carregada. tem speechSynthesis?', !!App.synth, '| dentro de iframe?', self !== top, '|', navigator.userAgent);
 
+  function openLightbox(src, alt, caption) {
+    $('lightbox-img').src = src;
+    $('lightbox-img').alt = alt || global.I18n.t('imageAlt');
+    $('lightbox-cap').textContent = caption || alt || '';
+    $('lightbox').hidden = false;
+  }
+
+  function closeLightbox() {
+    $('lightbox').hidden = true;
+    $('lightbox-img').removeAttribute('src');
+  }
+
   function show(n) {
     App.words = [];
     App.pos = 0;
@@ -30,6 +42,26 @@
     let sentence = 0;
     $('book').replaceChildren(
       ...App.chapters[n].parts.map(block => {
+        if (block.type === 'image') {
+          const fig = document.createElement('figure');
+          fig.className = 'epub-figure';
+          const img = document.createElement('img');
+          img.className = 'epub-img';
+          img.src = block.src;
+          img.alt = block.alt || global.I18n.t('imageAlt');
+          img.title = global.I18n.t('imageZoom');
+          img.loading = 'lazy';
+          img.onclick = () => openLightbox(block.src, block.alt, block.caption);
+          fig.append(img);
+          if (block.caption) {
+            const cap = document.createElement('figcaption');
+            cap.className = 'epub-caption';
+            cap.textContent = block.caption;
+            fig.append(cap);
+          }
+          return fig;
+        }
+
         const el = document.createElement(block.h ? 'h2' : 'p');
         for (const wordText of block.t.split(' ')) {
           const span = document.createElement('span');
@@ -55,7 +87,8 @@
   /* EPUB não tem páginas fixas: contamos uma a cada 250 palavras do livro */
   function page() {
     const n = +$('chap').value;
-    const size = c => c.parts.reduce((acc, b) => acc + b.t.split(' ').length, 0);
+    const size = c =>
+      c.parts.reduce((acc, b) => acc + (b.type === 'image' || !b.t ? 0 : b.t.split(' ').length), 0);
     const before = App.chapters.slice(0, n).reduce((acc, c) => acc + size(c), 0);
     const total = App.chapters.reduce((acc, c) => acc + size(c), 0);
     $('pg').textContent = total
@@ -137,10 +170,18 @@
     $('find').onclick = () => global.BookSearch.side($('side').hidden);
     $('close').onclick = () => global.BookSearch.side(false);
     $('q').oninput = global.BookSearch.search;
+    $('lightbox').onclick = e => {
+      if (e.target === $('lightbox') || e.target === $('lightbox-img')) closeLightbox();
+    };
+    $('lightbox-close').onclick = closeLightbox;
 
     addEventListener(
       'keydown',
       e => {
+        if (!$('lightbox').hidden) {
+          if (e.key === 'Escape') closeLightbox();
+          return;
+        }
         if (e.target.id === 'q') {
           if (e.key === 'Escape') global.BookSearch.side(false);
           return;
@@ -166,7 +207,10 @@
       true
     );
 
-    addEventListener('pagehide', global.TTS.stop);
+    addEventListener('pagehide', () => {
+      global.TTS.stop();
+      global.EpubParser.revokeAssets();
+    });
   }
 
   global.TTS.init();

@@ -28,7 +28,9 @@
       voiceRetry: 'Essa voz não respondeu. Tentando outra…',
       searchFirst: 'Abra um livro primeiro.',
       searchCount: (n, c) => n + ' resultado(s) em ' + c + ' capítulo(s). Até 20 por capítulo.',
-      searchNone: 'Nenhum capítulo tem esse trecho.'
+      searchNone: 'Nenhum capítulo tem esse trecho.',
+      imageAlt: 'Imagem do livro',
+      imageZoom: 'Clique para ampliar'
     },
     en: {
       title: 'EPUB reader, read aloud',
@@ -58,7 +60,9 @@
       voiceRetry: 'That voice did not respond. Trying another…',
       searchFirst: 'Open a book first.',
       searchCount: (n, c) => n + ' result(s) in ' + c + ' chapter(s). Up to 20 per chapter.',
-      searchNone: 'No chapter contains that passage.'
+      searchNone: 'No chapter contains that passage.',
+      imageAlt: 'Book image',
+      imageZoom: 'Click to enlarge'
     }
   };
 
@@ -71,6 +75,8 @@
     document.title = t('title');
     $('side').setAttribute('aria-label', t('side'));
     $('close').textContent = t('close');
+    $('lightbox-close').textContent = t('close');
+    $('lightbox').setAttribute('aria-label', t('imageAlt'));
     $('q').placeholder = t('searchPh');
     $('find').textContent = t('find');
     $('lbl-open').textContent = t('open');

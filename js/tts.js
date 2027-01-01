@@ -188,14 +188,14 @@
       if (id !== run) return;
       clearTimeout(timer);
       if (end < app.words.length) return speak(end, id);
-      const next = +$('chap').value + 1;
-      if (next < app.chapters.length) {
+      let next = +$('chap').value + 1;
+      while (next < app.chapters.length) {
         app.show(next);
-        speak(0, id);
-      } else {
-        stop();
-        app.pos = 0;
+        if (app.words.length) return speak(0, id);
+        next++;
       }
+      stop();
+      app.pos = 0;
     };
 
     u.onerror = e => {
