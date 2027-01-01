@@ -1,20 +1,35 @@
 (function (global) {
   const synth = global.speechSynthesis;
   let voices = [];
-  let voicePicked = false;
+  const pickedByLang = { pt: null, en: null };
   let run = 0;
   let timer;
   let resumePump;
 
+  const langRegex = lang => (lang === 'en' ? /^en(?:[-_]|$)/i : /^pt(?:[-_]|$)/i);
+
   /* Luciana/Google funcionam no Chrome; Eddy/Flo/etc. aparecem no macOS mas muitas vezes não falam no navegador */
-  function score(v) {
-    let n = /^pt[-_]BR/i.test(v.lang) ? 8 : /^pt/i.test(v.lang) ? 5 : 0;
-    if (/luciana/i.test(v.name)) n += 20;
-    else if (/joana|google/i.test(v.name)) n += 6;
+  function score(v, lang) {
+    let n = 0;
+    if (lang === 'en') {
+      n = /^en[-_]US(?:[-_]|$)/i.test(v.lang)
+        ? 8
+        : /^en[-_]GB(?:[-_]|$)/i.test(v.lang)
+          ? 7
+          : /^en(?:[-_]|$)/i.test(v.lang)
+            ? 5
+            : 0;
+      if (/samantha|google us english/i.test(v.name)) n += 12;
+      else if (/google|daniel|karen|moira|alex|allison|ava/i.test(v.name)) n += 6;
+    } else {
+      n = /^pt[-_]BR(?:[-_]|$)/i.test(v.lang) ? 8 : /^pt(?:[-_]|$)/i.test(v.lang) ? 5 : 0;
+      if (/luciana/i.test(v.name)) n += 20;
+      else if (/joana|google/i.test(v.name)) n += 6;
+    }
     if (/natural|neural|premium|enhanced/i.test(v.name)) n += 2;
     if (v.localService) n += 1;
     if (
-      /\((português|portuguese)/i.test(v.name) ||
+      /\((português|portuguese|english|inglês)/i.test(v.name) ||
       /eddy|flo|reed|rocko|sandy|shelley|grandma|grandpa/i.test(v.name)
     ) {
       n -= 10;
@@ -25,22 +40,37 @@
   function loadVoices() {
     if (!synth) return;
     const { $, log } = global.App;
-    const keep = $('voice').value;
-    voices = synth.getVoices().slice().sort((a, b) => score(b) - score(a));
+    const lang = global.I18n?.getLang() || 'pt';
+    const re = langRegex(lang);
+    const allVoices = synth.getVoices().slice();
+    voices = allVoices.filter(v => re.test(v.lang)).sort((a, b) => score(b, lang) - score(a, lang));
+
     log(
-      'vozes encontradas:',
-      voices.length,
-      voices
-        .filter(v => /^pt/i.test(v.lang))
-        .map(v => v.name + (v.localService ? ' (local)' : ' (online)'))
-        .join(', ') || 'nenhuma em português'
+      'vozes encontradas (' + lang + '):',
+      voices.length + '/' + allVoices.length,
+      voices.map(v => v.name + (v.localService ? ' (local)' : ' (online)')).join(', ') ||
+        'nenhuma para ' + lang
     );
-    $('voice').replaceChildren(...voices.map(v => new Option(v.name + ' (' + v.lang + ')', v.voiceURI)));
-    const luciana = voices.find(v => /luciana/i.test(v.name));
-    if (voicePicked && voices.some(v => v.voiceURI === keep)) {
-      $('voice').value = keep;
+
+    const select = $('voice');
+    if (!voices.length) {
+      const opt = new Option(global.I18n.t('noVoiceLang'), '');
+      opt.disabled = true;
+      select.replaceChildren(opt);
+      select.value = '';
+      return;
+    }
+
+    select.replaceChildren(...voices.map(v => new Option(v.name + ' (' + v.lang + ')', v.voiceURI)));
+
+    const saved = pickedByLang[lang];
+    const luciana = lang === 'pt' ? voices.find(v => /luciana/i.test(v.name)) : null;
+    if (saved && voices.some(v => v.voiceURI === saved)) {
+      select.value = saved;
     } else if (luciana) {
-      $('voice').value = luciana.voiceURI;
+      select.value = luciana.voiceURI;
+    } else {
+      select.value = voices[0].voiceURI;
     }
   }
 
@@ -108,7 +138,7 @@
       u.voice = v;
       u.lang = v.lang;
     } else {
-      u.lang = 'pt-BR';
+      u.lang = global.I18n.getLang() === 'en' ? 'en-US' : 'pt-BR';
     }
     u.rate = +$('rate').value;
     u.volume = +$('vol').value;
@@ -122,9 +152,9 @@
       if (id !== run) return;
 
       const tried = [...(retry || []), u.voice?.voiceURI];
-      /* tenta outra voz em português, nunca uma que já falhou (Google primeiro) */
+      /* tenta outra voz do idioma selecionado, nunca uma que já falhou (Google primeiro) */
       const other = voices
-        .filter(item => /^pt/i.test(item.lang) && !tried.includes(item.voiceURI))
+        .filter(item => !tried.includes(item.voiceURI))
         .sort((a, b) => /google/i.test(b.name) - /google/i.test(a.name))[0];
 
       if (!other || tried.length >= 3) {
@@ -265,7 +295,9 @@
     speak,
     stop,
     markVoicePicked: () => {
-      voicePicked = true;
+      const lang = global.I18n?.getLang() || 'pt';
+      const val = global.App.$('voice').value;
+      if (val) pickedByLang[lang] = val;
     }
   };
 })(window);

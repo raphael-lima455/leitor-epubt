@@ -23,6 +23,7 @@
       noText: 'nenhum texto encontrado',
       openFail: e => 'Não consegui abrir este EPUB (' + e + '). Verifique se o arquivo não tem proteção DRM.',
       noVoice: 'Este navegador não tem voz. Tente o Edge ou o Chrome.',
+      noVoiceLang: 'Nenhuma voz em português disponível',
       iframe: 'Para ouvir, abra esta página numa aba do Chrome, Edge ou Safari — o preview em iframe costuma bloquear a voz.',
       voiceFail: w => 'O navegador não iniciou nenhuma voz (' + w + '). Feche o navegador por completo e abra de novo.',
       voiceRetry: 'Essa voz não respondeu. Tentando outra…',
@@ -61,6 +62,7 @@
       noText: 'no text found',
       openFail: e => 'Could not open this EPUB (' + e + '). Check that the file is not DRM-protected.',
       noVoice: 'This browser has no voice. Try Edge or Chrome.',
+      noVoiceLang: 'No English voice available',
       iframe: 'To hear the book, open this page in a Chrome, Edge, or Safari tab — the iframe preview often blocks speech.',
       voiceFail: w => 'The browser did not start any voice (' + w + '). Quit the browser completely and open it again.',
       voiceRetry: 'That voice did not respond. Trying another…',
@@ -131,6 +133,7 @@
 
     global.App.labels();
     global.App.refreshDynamicLabels?.();
+    global.TTS?.loadVoices();
     if ($('q').value.trim().length >= 2) global.BookSearch.search();
     saveLang(lang);
   }
