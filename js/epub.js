@@ -19,7 +19,18 @@
     'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'MAIN', 'ASIDE', 'NAV', 'UL', 'OL', 'TABLE', 'TR'
   ]);
 
+  const INLINE_CODE_TAGS = new Set(['CODE', 'KBD', 'SAMP', 'TT']);
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
+  const CODE_BLOCK_CLASS_RE =
+    /(?:^|\s)(codeblock|code-block|code_block|code-sample|code-snippet|sourcecode|source-code|programlisting|listing|hljs|prism|preformatted|computeroutput|kindle-code|code)(?:\s|$)/i;
+  const LANG_CLASS_RE =
+    /(?:^|\s)(?:language|lang)-([a-z0-9_+#.-]+)|(?:^|\s)brush:\s*([a-z0-9_+#.-]+)/i;
+  const KNOWN_LANGS = new Set([
+    'js', 'javascript', 'ts', 'typescript', 'py', 'python', 'java', 'c', 'cpp', 'csharp', 'cs',
+    'go', 'rust', 'rb', 'ruby', 'php', 'swift', 'kotlin', 'scala', 'sql', 'html', 'xml', 'css',
+    'scss', 'sass', 'json', 'yaml', 'yml', 'toml', 'bash', 'sh', 'shell', 'zsh', 'powershell',
+    'dockerfile', 'makefile', 'markdown', 'md', 'graphql', 'r', 'dart', 'elixir', 'lua', 'perl'
+  ]);
 
   let objectUrls = [];
 
@@ -94,29 +105,116 @@
     );
   }
 
+  function detectCodeLang(el) {
+    const candidates = [el, el.querySelector('code'), el.querySelector('pre')].filter(Boolean);
+    for (const node of candidates) {
+      const dataLang =
+        node.getAttribute('data-language') ||
+        node.getAttribute('data-lang') ||
+        node.getAttribute('data-code-language');
+      if (dataLang) return dataLang.trim();
+
+      const cls = node.getAttribute('class') || '';
+      const match = cls.match(LANG_CLASS_RE);
+      if (match) return (match[1] || match[2]).trim();
+
+      for (const token of cls.split(/\s+/)) {
+        if (KNOWN_LANGS.has(token.toLowerCase())) return token.toLowerCase();
+      }
+    }
+    return '';
+  }
+
+  function readCodeText(el) {
+    const clone = el.cloneNode(true);
+    for (const br of clone.querySelectorAll('br')) {
+      br.replaceWith('\n');
+    }
+    for (const skip of clone.querySelectorAll('script,style')) {
+      skip.remove();
+    }
+    const raw = (clone.textContent || '').replace(/\r\n?/g, '\n');
+    return raw.replace(/^\n+/, '').replace(/\s+$/, '');
+  }
+
+  function isCodeBlockElement(el) {
+    const tag = el.tagName.toUpperCase();
+    if (tag === 'PRE') return true;
+    if (tag !== 'DIV' && tag !== 'P') return false;
+
+    const cls = el.getAttribute('class') || '';
+    if (!CODE_BLOCK_CLASS_RE.test(cls)) return false;
+
+    if (tag === 'DIV' && el.querySelector('p,h1,h2,h3,h4,h5,h6,figure,ul,ol,table')) {
+      return false;
+    }
+    return true;
+  }
+
   async function readXml(zip, path, type = 'application/xml') {
     const entry = findZipEntry(zip, path);
     if (!entry) throw new Error('Arquivo ausente: ' + path);
     return new DOMParser().parseFromString(await entry.async('string'), type);
   }
 
+  function normalizeRuns(rawRuns) {
+    const runs = [];
+    for (const seg of rawRuns) {
+      const cleaned = seg.text.replace(/\s+/g, ' ');
+      if (!cleaned) continue;
+      if (cleaned === ' ' && !runs.length) continue;
+      if (cleaned === ' ' && runs[runs.length - 1].text.endsWith(' ')) continue;
+
+      if (runs.length && runs[runs.length - 1].code === seg.code) {
+        runs[runs.length - 1].text += cleaned;
+      } else {
+        runs.push({ text: cleaned, code: seg.code });
+      }
+    }
+    if (runs.length) {
+      runs[0].text = runs[0].text.replace(/^\s+/, '');
+      runs[runs.length - 1].text = runs[runs.length - 1].text.replace(/\s+$/, '');
+    }
+    return runs.filter(r => r.text.length);
+  }
+
   async function extractParts(rootNode, ctx) {
     const parts = [];
-    let buffer = '';
+    let rawRuns = [];
     let bufferHeading = false;
 
     const flush = () => {
-      const text = buffer.replace(/\s+/g, ' ').trim();
+      const runs = normalizeRuns(rawRuns);
+      const text = runs.map(r => r.text).join('').replace(/\s+/g, ' ').trim();
       if (text) {
-        parts.push({ type: 'text', h: bufferHeading, t: text });
+        parts.push({ type: 'text', h: bufferHeading, t: text, runs });
       }
-      buffer = '';
+      rawRuns = [];
       bufferHeading = false;
     };
 
+    const appendText = (value, isCode, inHeading) => {
+      if (!value) return;
+      rawRuns.push({ text: value, code: isCode });
+      if (inHeading) bufferHeading = true;
+    };
+
+    function pushCode(el, caption) {
+      const code = readCodeText(el);
+      if (!code) return false;
+      flush();
+      parts.push({
+        type: 'code',
+        code,
+        lang: detectCodeLang(el),
+        caption: (caption || '').replace(/\s+/g, ' ').trim()
+      });
+      return true;
+    }
+
     async function pushImage(rawSrc, alt, caption) {
       const url = await resolveImageUrl(ctx.zip, ctx.chapterPath, rawSrc, ctx.manifestTypes, ctx.imgCache);
-      if (!url) return;
+      if (!url) return false;
       flush();
       parts.push({
         type: 'image',
@@ -124,12 +222,12 @@
         alt: (alt || '').trim(),
         caption: (caption || '').replace(/\s+/g, ' ').trim()
       });
+      return true;
     }
 
-    async function walk(node, inHeading) {
+    async function walk(node, inHeading, inInlineCode) {
       if (node.nodeType === Node.TEXT_NODE) {
-        buffer += node.nodeValue || '';
-        if (inHeading) bufferHeading = true;
+        appendText(node.nodeValue || '', inInlineCode, inHeading);
         return;
       }
 
@@ -139,7 +237,7 @@
       if (SKIP_TAGS.has(tag)) return;
 
       if (tag === 'BR') {
-        buffer += ' ';
+        appendText(' ', inInlineCode, inHeading);
         return;
       }
 
@@ -169,42 +267,50 @@
           let addedAny = false;
           for (const img of imgs) {
             emitted++;
-            const before = parts.length;
-            await pushImage(
+            const ok = await pushImage(
               img.getAttribute('src') || img.getAttribute('data-src'),
               img.getAttribute('alt'),
               emitted === mediaCount ? caption : ''
             );
-            if (parts.length > before) addedAny = true;
+            if (ok) addedAny = true;
           }
           for (const svg of svgs) {
             emitted++;
-            const before = parts.length;
             const titleEl = svg.getElementsByTagNameNS('*', 'title')[0];
-            await pushImage(
+            const ok = await pushImage(
               getSvgImageHref(svg),
               titleEl?.textContent || '',
               emitted === mediaCount ? caption : ''
             );
-            if (parts.length > before) addedAny = true;
+            if (ok) addedAny = true;
           }
           if (addedAny) return;
         }
+
+        const preEl = node.querySelector('pre');
+        if (preEl && pushCode(preEl, caption)) {
+          return;
+        }
+      }
+
+      if (isCodeBlockElement(node)) {
+        if (pushCode(node, '')) return;
       }
 
       const isBlock = BLOCK_TAGS.has(tag);
       const heading = inHeading || /^H[1-6]$/.test(tag);
+      const inlineCode = inInlineCode || INLINE_CODE_TAGS.has(tag);
 
       if (isBlock) flush();
 
       for (const child of node.childNodes) {
-        await walk(child, heading);
+        await walk(child, heading, inlineCode);
       }
 
       if (isBlock) flush();
     }
 
-    await walk(rootNode, false);
+    await walk(rootNode, false, false);
     flush();
     return parts;
   }

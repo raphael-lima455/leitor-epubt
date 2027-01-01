@@ -21,9 +21,13 @@
     let found = 0;
 
     app.chapters.forEach((chapter, chapterIndex) => {
-      const textParts = chapter.parts.filter(p => p.type !== 'image' && p.t);
+      const textParts = chapter.parts.filter(p => p.type === 'text' && p.t);
       if (!textParts.length) return;
-      const list = textParts.map(p => p.t).join(' ').split(' ');
+      const list = textParts.flatMap(p =>
+        p.runs?.length
+          ? p.runs.flatMap(r => r.text.split(/\s+/).filter(Boolean))
+          : p.t.split(/\s+/).filter(Boolean)
+      );
       const flat = list.map(norm);
       const text = flat.join(' ');
 
