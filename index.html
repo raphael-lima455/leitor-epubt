@@ -166,12 +166,15 @@ function mark(i){
 function start(i){
   log('start: palavra',i,words[i]?.t,'| total',words.length,'| speaking',synth?.speaking,'pending',synth?.pending,'paused',synth?.paused);
   if(!synth||!words[i]) return;
-  run++; clearTimeout(timer); synth.cancel();
+  const busy=synth.speaking||synth.pending||synth.paused;
+  run++; clearTimeout(timer);
+  if(busy) synth.cancel();
   playing=true; $('play').textContent='Pausar';
   if(!resumePump) resumePump=setInterval(()=>{if(playing&&synth) synth.resume()},8000);
-  /* Chrome engole speak() se vier imediatamente após cancel(), mesmo parado */
   const id=run;
-  setTimeout(()=>{if(id===run)speak(i,id)},120);
+  /* O Chrome pessoal descarta speak() fora do clique. Só atrasamos se havia fala para cancelar. */
+  if(busy) setTimeout(()=>{if(id===run)speak(i,id)},120);
+  else speak(i,id);
 }
 
 /* fala uma frase por vez: evita que o navegador corte textos longos */
@@ -227,7 +230,9 @@ function speak(i,id,retry){
     fail(e.error);
   };
   log('speak: voz',u.voice?.name||'padrão',u.lang,'| volume',u.volume,'velocidade',u.rate,'| texto:',text.slice(0,60));
-  window.utterance=u; synth.resume(); synth.speak(u);
+  window.utterance=u;
+  if(synth.paused) synth.resume();
+  synth.speak(u);
   setTimeout(()=>{
     log('500ms depois: speaking',synth.speaking,'pending',synth.pending,'paused',synth.paused,'começou?',started);
     if(id!==run||started||synth.speaking||synth.pending) return;
