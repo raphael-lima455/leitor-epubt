@@ -23,7 +23,8 @@
       noText: 'nenhum texto encontrado',
       openFail: e => 'Não consegui abrir este EPUB (' + e + '). Verifique se o arquivo não tem proteção DRM.',
       noVoice: 'Este navegador não tem voz. Tente o Edge ou o Chrome.',
-      noVoiceLang: 'Nenhuma voz em português disponível',
+      noVoicePt: 'Nenhuma voz em português disponível',
+      noVoiceEn: 'Nenhuma voz do Google em inglês disponível',
       iframe: 'Para ouvir, abra esta página numa aba do Chrome, Edge ou Safari — o preview em iframe costuma bloquear a voz.',
       voiceFail: w => 'O navegador não iniciou nenhuma voz (' + w + '). Feche o navegador por completo e abra de novo.',
       voiceRetry: 'Essa voz não respondeu. Tentando outra…',
@@ -62,7 +63,8 @@
       noText: 'no text found',
       openFail: e => 'Could not open this EPUB (' + e + '). Check that the file is not DRM-protected.',
       noVoice: 'This browser has no voice. Try Edge or Chrome.',
-      noVoiceLang: 'No English voice available',
+      noVoicePt: 'No Portuguese voice available',
+      noVoiceEn: 'No Google English voice available',
       iframe: 'To hear the book, open this page in a Chrome, Edge, or Safari tab — the iframe preview often blocks speech.',
       voiceFail: w => 'The browser did not start any voice (' + w + '). Quit the browser completely and open it again.',
       voiceRetry: 'That voice did not respond. Trying another…',
@@ -99,7 +101,7 @@
   let lang = readSavedLang();
   const t = k => STR[lang][k];
 
-  function applyI18n() {
+  function applyI18n(opts = {}) {
     const { $, chapters, playing, synth } = global.App;
     document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR';
     document.title = t('title');
@@ -133,7 +135,10 @@
 
     global.App.labels();
     global.App.refreshDynamicLabels?.();
-    global.TTS?.loadVoices();
+    global.TTS?.loadVoices({ forceFirst: !!opts.langChanged });
+    if (opts.langChanged && playing) {
+      global.TTS?.start(global.App.pos);
+    }
     if ($('q').value.trim().length >= 2) global.BookSearch.search();
     saveLang(lang);
   }
@@ -144,7 +149,7 @@
     sel.value = lang;
     sel.onchange = () => {
       lang = sel.value;
-      applyI18n();
+      applyI18n({ langChanged: true });
     };
     applyI18n();
   }

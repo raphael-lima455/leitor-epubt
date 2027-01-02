@@ -7,6 +7,7 @@
   let resumePump;
 
   const langRegex = lang => (lang === 'en' ? /^en(?:[-_]|$)/i : /^pt(?:[-_]|$)/i);
+  const isGoogleVoice = v => /google/i.test(v.name);
 
   /* Luciana/Google funcionam no Chrome; Eddy/Flo/etc. aparecem no macOS mas muitas vezes não falam no navegador */
   function score(v, lang) {
@@ -19,8 +20,8 @@
           : /^en(?:[-_]|$)/i.test(v.lang)
             ? 5
             : 0;
-      if (/samantha|google us english/i.test(v.name)) n += 12;
-      else if (/google|daniel|karen|moira|alex|allison|ava/i.test(v.name)) n += 6;
+      if (/google us english/i.test(v.name)) n += 12;
+      else if (/google/i.test(v.name)) n += 6;
     } else {
       n = /^pt[-_]BR(?:[-_]|$)/i.test(v.lang) ? 8 : /^pt(?:[-_]|$)/i.test(v.lang) ? 5 : 0;
       if (/luciana/i.test(v.name)) n += 20;
@@ -37,13 +38,17 @@
     return n;
   }
 
-  function loadVoices() {
+  function loadVoices(opts = {}) {
     if (!synth) return;
     const { $, log } = global.App;
     const lang = global.I18n?.getLang() || 'pt';
     const re = langRegex(lang);
     const allVoices = synth.getVoices().slice();
-    voices = allVoices.filter(v => re.test(v.lang)).sort((a, b) => score(b, lang) - score(a, lang));
+
+    /* No inglês, mantém apenas as vozes do Google conforme preferência */
+    voices = allVoices
+      .filter(v => re.test(v.lang) && (lang === 'en' ? isGoogleVoice(v) : true))
+      .sort((a, b) => score(b, lang) - score(a, lang));
 
     log(
       'vozes encontradas (' + lang + '):',
@@ -53,23 +58,29 @@
     );
 
     const select = $('voice');
+    if (opts.forceFirst) {
+      pickedByLang[lang] = null;
+    }
+
     if (!voices.length) {
-      const opt = new Option(global.I18n.t('noVoiceLang'), '');
+      const opt = new Option(global.I18n.t(lang === 'en' ? 'noVoiceEn' : 'noVoicePt'), '');
       opt.disabled = true;
       select.replaceChildren(opt);
       select.value = '';
+      select.selectedIndex = 0;
       return;
     }
 
     select.replaceChildren(...voices.map(v => new Option(v.name + ' (' + v.lang + ')', v.voiceURI)));
 
-    const saved = pickedByLang[lang];
+    const saved = opts.forceFirst ? null : pickedByLang[lang];
     const luciana = lang === 'pt' ? voices.find(v => /luciana/i.test(v.name)) : null;
     if (saved && voices.some(v => v.voiceURI === saved)) {
       select.value = saved;
-    } else if (luciana) {
+    } else if (!opts.forceFirst && luciana) {
       select.value = luciana.voiceURI;
     } else {
+      select.selectedIndex = 0;
       select.value = voices[0].voiceURI;
     }
   }
@@ -283,7 +294,7 @@
   function init() {
     if (synth) {
       loadVoices();
-      synth.onvoiceschanged = loadVoices;
+      synth.onvoiceschanged = () => loadVoices();
     }
   }
 
