@@ -3,6 +3,7 @@
     pt: {
       title: 'Leitor de EPUB em voz alta',
       find: 'Buscar',
+      settings: 'Configurações',
       close: '✕ Fechar',
       searchPh: 'Buscar em todos os capítulos',
       open: 'Abrir EPUB',
@@ -38,11 +39,20 @@
       copiedCode: 'Copiado!',
       copyFail: 'Falha ao copiar',
       missingFile: p => 'Arquivo ausente: ' + p,
-      noResponse: 'sem resposta'
+      noResponse: 'sem resposta',
+      setChunk: 'Frases por bloco',
+      setChunkVal: n => n === 1 ? '1 frase' : n + ' frases',
+      setChunkHelp: 'Agrupa várias frases na mesma leitura para reduzir as pausas longas entre pontos nas vozes do Google.',
+      setPause: 'Pausa entre blocos',
+      setPauseHelp: 'Adiciona um intervalo extra (em ms) após cada frase ou bloco lido. Em 0 ms mantém o padrão atual.',
+      setTrimPeriod: 'Reduzir pausa no ponto final',
+      setTrimPeriodHelp: 'Remove o ponto final enviado apenas para a voz (sem alterar o texto) para encurtar o silêncio extra das vozes do Google.',
+      setReset: 'Restaurar padrões'
     },
     en: {
       title: 'EPUB reader, read aloud',
       find: 'Search',
+      settings: 'Settings',
       close: '✕ Close',
       searchPh: 'Search every chapter',
       open: 'Open EPUB',
@@ -78,7 +88,15 @@
       copiedCode: 'Copied!',
       copyFail: 'Copy failed',
       missingFile: p => 'Missing file: ' + p,
-      noResponse: 'no response'
+      noResponse: 'no response',
+      setChunk: 'Sentences per block',
+      setChunkVal: n => n === 1 ? '1 sentence' : n + ' sentences',
+      setChunkHelp: 'Groups multiple sentences into one utterance to reduce long pauses at periods on Google voices.',
+      setPause: 'Pause between blocks',
+      setPauseHelp: 'Adds an extra delay (in ms) after each spoken sentence or block. 0 ms keeps the current default.',
+      setTrimPeriod: 'Trim trailing period pause',
+      setTrimPeriodHelp: 'Omits the final period sent to the speech engine (without changing the displayed text) to shorten Google voices’ extra silence.',
+      setReset: 'Reset defaults'
     }
   };
 
@@ -106,6 +124,17 @@
     document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR';
     document.title = t('title');
     $('side').setAttribute('aria-label', t('side'));
+    $('settings-side').setAttribute('aria-label', t('settings'));
+    $('settings-title').textContent = t('settings');
+    $('settings-btn').textContent = t('settings');
+    $('settings-close').textContent = t('close');
+    $('lbl-set-chunk').textContent = t('setChunk');
+    $('help-set-chunk').textContent = t('setChunkHelp');
+    $('lbl-set-pause').textContent = t('setPause');
+    $('help-set-pause').textContent = t('setPauseHelp');
+    $('lbl-set-trim-period').textContent = t('setTrimPeriod');
+    $('help-set-trim-period').textContent = t('setTrimPeriodHelp');
+    $('set-reset').textContent = t('setReset');
     $('close').textContent = t('close');
     $('lightbox-close').textContent = t('close');
     $('lightbox').setAttribute('aria-label', t('imageAlt'));
@@ -135,6 +164,7 @@
 
     global.App.labels();
     global.App.refreshDynamicLabels?.();
+    global.Settings?.renderValues();
     global.TTS?.loadVoices({ forceFirst: !!opts.langChanged });
     if (opts.langChanged && playing) {
       global.TTS?.start(global.App.pos);

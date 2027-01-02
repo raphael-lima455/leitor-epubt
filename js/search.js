@@ -79,6 +79,9 @@
 
   function side(open) {
     const { $ } = global.App;
+    if (open) {
+      global.Settings?.side(false);
+    }
     $('side').hidden = !open;
     document.body.classList.toggle('searching', open);
     if (open) $('q').focus();

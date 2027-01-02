@@ -128,22 +128,32 @@
     }
   }
 
-  /* fala uma frase por vez: evita que o navegador corte textos longos */
+  /* fala uma ou mais frases por vez conforme configuração (ajuda nas pausas do Google TTS) */
   function speak(i, id, retry) {
     const app = global.App;
     const { $, log } = app;
     const { t } = global.I18n;
+    const cfg = global.Settings?.get() || { chunkSize: 1, sentencePause: 0, trimPeriod: false };
 
     let end = i;
     const offs = [];
     let text = '';
-    while (end < app.words.length && app.words[end].s === app.words[i].s) {
+    let sentencesSeen = 1;
+    let currentSentence = app.words[i].s;
+    while (end < app.words.length) {
+      const w = app.words[end];
+      if (w.s !== currentSentence) {
+        if (sentencesSeen >= cfg.chunkSize || text.length >= 260) break;
+        currentSentence = w.s;
+        sentencesSeen++;
+      }
       offs.push(text.length);
-      text += app.words[end].t + ' ';
+      text += w.t + ' ';
       end++;
     }
 
-    const u = new SpeechSynthesisUtterance(text);
+    const spokenText = cfg.trimPeriod ? text.replace(/\.(\s*)$/, '$1') : text;
+    const u = new SpeechSynthesisUtterance(spokenText);
     const v = voices.find(item => item.voiceURI === $('voice').value);
     if (v) {
       u.voice = v;
@@ -228,15 +238,24 @@
       log('onend', '| id atual?', id === run);
       if (id !== run) return;
       clearTimeout(timer);
-      if (end < app.words.length) return speak(end, id);
-      let next = +$('chap').value + 1;
-      while (next < app.chapters.length) {
-        app.show(next);
-        if (app.words.length) return speak(0, id);
-        next++;
+      const pauseMs = global.Settings?.get().sentencePause || 0;
+      const advance = () => {
+        if (id !== run) return;
+        if (end < app.words.length) return speak(end, id);
+        let next = +$('chap').value + 1;
+        while (next < app.chapters.length) {
+          app.show(next);
+          if (app.words.length) return speak(0, id);
+          next++;
+        }
+        stop();
+        app.pos = 0;
+      };
+      if (pauseMs > 0 && end < app.words.length) {
+        timer = setTimeout(advance, pauseMs);
+      } else {
+        advance();
       }
-      stop();
-      app.pos = 0;
     };
 
     u.onerror = e => {
