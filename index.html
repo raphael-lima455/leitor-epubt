@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/content.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 <script src="js/i18n.js" defer></script>
+<script src="js/settings.js" defer></script>
 <script src="js/epub.js" defer></script>
 <script src="js/tts.js" defer></script>
 <script src="js/search.js" defer></script>
@@ -25,9 +26,45 @@
   <div id="hits"></div>
 </aside>
 
+<aside id="settings-side" hidden>
+  <div class="side-head">
+    <h2 id="settings-title"></h2>
+    <button id="settings-close" type="button"></button>
+  </div>
+
+  <div class="setting-group">
+    <div class="setting-row">
+      <label for="set-chunk" id="lbl-set-chunk"></label>
+      <span id="set-chunk-val" class="setting-val"></span>
+    </div>
+    <input type="range" id="set-chunk" min="1" max="6" step="1" value="1">
+    <p class="setting-help" id="help-set-chunk"></p>
+  </div>
+
+  <div class="setting-group">
+    <div class="setting-row">
+      <label for="set-pause" id="lbl-set-pause"></label>
+      <span id="set-pause-val" class="setting-val"></span>
+    </div>
+    <input type="range" id="set-pause" min="0" max="1500" step="50" value="0">
+    <p class="setting-help" id="help-set-pause"></p>
+  </div>
+
+  <div class="setting-group">
+    <label class="setting-check">
+      <input type="checkbox" id="set-trim-period">
+      <span id="lbl-set-trim-period"></span>
+    </label>
+    <p class="setting-help" id="help-set-trim-period"></p>
+  </div>
+
+  <button id="set-reset" type="button" class="setting-reset"></button>
+</aside>
+
 <header>
   <select id="lang"></select>
   <button id="find"></button>
+  <button id="settings-btn" type="button"></button>
   <label class="file"><span id="lbl-open"></span><input type="file" id="file" accept=".epub,application/epub+zip"></label>
   <select id="chap" hidden></select>
 </header>

@@ -273,6 +273,8 @@
 
     $('find').onclick = () => global.BookSearch.side($('side').hidden);
     $('close').onclick = () => global.BookSearch.side(false);
+    $('settings-btn').onclick = () => global.Settings.side($('settings-side').hidden);
+    $('settings-close').onclick = () => global.Settings.side(false);
     $('q').oninput = global.BookSearch.search;
     $('lightbox').onclick = e => {
       if (e.target === $('lightbox') || e.target === $('lightbox-img')) closeLightbox();
@@ -286,10 +288,12 @@
           if (e.key === 'Escape') closeLightbox();
           return;
         }
-        if (e.target.id === 'q') {
-          if (e.key === 'Escape') global.BookSearch.side(false);
+        if (e.key === 'Escape' && (!$('side').hidden || !$('settings-side').hidden)) {
+          global.BookSearch.side(false);
+          global.Settings.side(false);
           return;
         }
+        if (e.target.id === 'q') return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const step = {
           ArrowRight: ['rate', 1],
@@ -297,6 +301,8 @@
           ArrowUp: ['vol', 1],
           ArrowDown: ['vol', -1]
         }[e.key];
+
+        if (step && e.target.closest('#settings-side')) return;
 
         if (e.key.toLowerCase() === 'p') {
           e.preventDefault();
@@ -317,6 +323,7 @@
     });
   }
 
+  global.Settings.init();
   global.TTS.init();
   global.I18n.init();
   bindEvents();

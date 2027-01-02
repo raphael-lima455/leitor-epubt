@@ -1,4 +1,5 @@
-#side {
+#side,
+#settings-side {
   position: fixed;
   z-index: 5;
   top: env(safe-area-inset-top, 0px);
@@ -12,13 +13,79 @@
   border-right: 1px solid var(--line);
 }
 
-#side[hidden] {
+#side[hidden],
+#settings-side[hidden] {
   display: none;
 }
 
 #close {
   display: block;
   margin: 0 0 8px auto;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.side-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.setting-group {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.setting-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.setting-val {
+  color: var(--soft);
+  font-weight: 500;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+#settings-side input[type="range"] {
+  width: 100%;
+  margin: 4px 0;
+}
+
+.setting-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.setting-check input {
+  margin-top: 3px;
+}
+
+.setting-help {
+  margin: 6px 0 0;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.setting-reset {
+  width: 100%;
+  margin-top: 14px;
 }
 
 #q {
@@ -51,11 +118,14 @@
 }
 
 @media (min-width: 900px) {
-  body.searching {
+  body.searching,
+  body.settings-open {
     padding-left: 300px;
   }
 
-  body.searching footer {
+  body.searching footer,
+  body.settings-open footer {
     left: 300px;
   }
 }
+
