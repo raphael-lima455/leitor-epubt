@@ -63,17 +63,16 @@
   margin: 4px 0;
 }
 
-.setting-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+.setting-label {
+  display: block;
+  margin-bottom: 6px;
   font-weight: 600;
   font-size: 14px;
-  cursor: pointer;
 }
 
-.setting-check input {
-  margin-top: 3px;
+#settings-side select {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .setting-help {

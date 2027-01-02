@@ -45,8 +45,11 @@
       setChunkHelp: 'Agrupa várias frases na mesma leitura para reduzir as pausas longas entre pontos nas vozes do Google.',
       setPause: 'Pausa entre blocos',
       setPauseHelp: 'Adiciona um intervalo extra (em ms) após cada frase ou bloco lido. Em 0 ms mantém o padrão atual.',
-      setTrimPeriod: 'Reduzir pausa no ponto final',
-      setTrimPeriodHelp: 'Remove o ponto final enviado apenas para a voz (sem alterar o texto) para encurtar o silêncio extra das vozes do Google.',
+      setPauseMode: 'Suavizar pontuação (Google)',
+      setPauseModeOff: 'Desativado (padrão)',
+      setPauseModeSoft: 'Suave (pontos → vírgula, sem bullets)',
+      setPauseModeContinuous: 'Contínuo (mínimo de pausas)',
+      setPauseModeHelp: 'Troca pontos, dois-pontos, ponto e vírgula, travessões e bullets só no áudio (sem alterar o texto) para reduzir as pausas longas das vozes do Google.',
       setReset: 'Restaurar padrões'
     },
     en: {
@@ -94,8 +97,11 @@
       setChunkHelp: 'Groups multiple sentences into one utterance to reduce long pauses at periods on Google voices.',
       setPause: 'Pause between blocks',
       setPauseHelp: 'Adds an extra delay (in ms) after each spoken sentence or block. 0 ms keeps the current default.',
-      setTrimPeriod: 'Trim trailing period pause',
-      setTrimPeriodHelp: 'Omits the final period sent to the speech engine (without changing the displayed text) to shorten Google voices’ extra silence.',
+      setPauseMode: 'Punctuation smoothing (Google)',
+      setPauseModeOff: 'Off (default)',
+      setPauseModeSoft: 'Soft (periods → comma, strip bullets)',
+      setPauseModeContinuous: 'Continuous (minimal pauses)',
+      setPauseModeHelp: 'Replaces periods, colons, semicolons, dashes, and bullets for speech only (without altering displayed text) to cut long pauses on Google voices.',
       setReset: 'Reset defaults'
     }
   };
@@ -132,8 +138,8 @@
     $('help-set-chunk').textContent = t('setChunkHelp');
     $('lbl-set-pause').textContent = t('setPause');
     $('help-set-pause').textContent = t('setPauseHelp');
-    $('lbl-set-trim-period').textContent = t('setTrimPeriod');
-    $('help-set-trim-period').textContent = t('setTrimPeriodHelp');
+    $('lbl-set-pause-mode').textContent = t('setPauseMode');
+    $('help-set-pause-mode').textContent = t('setPauseModeHelp');
     $('set-reset').textContent = t('setReset');
     $('close').textContent = t('close');
     $('lightbox-close').textContent = t('close');

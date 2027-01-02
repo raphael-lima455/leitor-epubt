@@ -7,7 +7,32 @@
   let resumePump;
 
   const langRegex = lang => (lang === 'en' ? /^en(?:[-_]|$)/i : /^pt(?:[-_]|$)/i);
-  const isGoogleVoice = v => /google/i.test(v.name);
+  const isGoogleVoice = v =>
+    /google|chrome os/i.test(v.name) ||
+    /google|android/i.test(v.voiceURI) ||
+    (!v.localService && !/microsoft/i.test(v.name));
+
+  /* Substituições 1-para-1 (mesmo tamanho de string) para preservar os índices charIndex de destaque */
+  function smoothText(text, mode) {
+    if (mode === 'off') return text;
+
+    const base = text
+      .replace(/[•◦▪▸▹●○‣⁃■□◆◇·–—]/g, ' ')
+      .replace(/(?<!\w)-(?!\w)/g, ' ')
+      .replace(/\.{2,}/g, m => ' '.repeat(m.length))
+      .replace(/[:;…]/g, ' ');
+
+    if (mode === 'continuous') {
+      return base
+        .replace(/,/g, ' ')
+        .replace(/(?<!\d)\.(?!\d)/g, ' ');
+    }
+
+    /* soft: troca pontos internos por vírgula e remove o ponto final do bloco */
+    return base
+      .replace(/(?<!\d)\.(?!\d)/g, ',')
+      .replace(/,(\s*)$/, ' $1');
+  }
 
   /* Luciana/Google funcionam no Chrome; Eddy/Flo/etc. aparecem no macOS mas muitas vezes não falam no navegador */
   function score(v, lang) {
@@ -45,10 +70,20 @@
     const re = langRegex(lang);
     const allVoices = synth.getVoices().slice();
 
-    /* No inglês, mantém apenas as vozes do Google conforme preferência */
+    /* No inglês, mantém apenas as vozes do Google (incluindo variantes cloud/ChromeOS/Android) */
     voices = allVoices
       .filter(v => re.test(v.lang) && (lang === 'en' ? isGoogleVoice(v) : true))
       .sort((a, b) => score(b, lang) - score(a, lang));
+
+    if (lang === 'en') {
+      const skippedEn = allVoices.filter(v => re.test(v.lang) && !isGoogleVoice(v));
+      if (skippedEn.length) {
+        log(
+          'vozes EN ignoradas (não Google):',
+          skippedEn.map(v => v.name + ' [' + v.voiceURI + ']').join(', ')
+        );
+      }
+    }
 
     log(
       'vozes encontradas (' + lang + '):',
@@ -133,7 +168,8 @@
     const app = global.App;
     const { $, log } = app;
     const { t } = global.I18n;
-    const cfg = global.Settings?.get() || { chunkSize: 1, sentencePause: 0, trimPeriod: false };
+    const cfg = global.Settings?.get() || { chunkSize: 1, sentencePause: 0, pauseMode: 'off' };
+    const maxChars = Math.min(900, Math.max(260, cfg.chunkSize * 200));
 
     let end = i;
     const offs = [];
@@ -143,7 +179,7 @@
     while (end < app.words.length) {
       const w = app.words[end];
       if (w.s !== currentSentence) {
-        if (sentencesSeen >= cfg.chunkSize || text.length >= 260) break;
+        if (sentencesSeen >= cfg.chunkSize || text.length >= maxChars) break;
         currentSentence = w.s;
         sentencesSeen++;
       }
@@ -152,7 +188,7 @@
       end++;
     }
 
-    const spokenText = cfg.trimPeriod ? text.replace(/\.(\s*)$/, '$1') : text;
+    const spokenText = smoothText(text, cfg.pauseMode || 'off');
     const u = new SpeechSynthesisUtterance(spokenText);
     const v = voices.find(item => item.voiceURI === $('voice').value);
     if (v) {
