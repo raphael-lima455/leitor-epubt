@@ -16,7 +16,7 @@ Leitor de EPUB que roda direto no navegador, lê o livro em voz alta usando as v
 - **Controles de áudio** — escolha a voz e ajuste velocidade, volume e tom.
 - **Recuperação automática de voz** — tenta outra voz do idioma selecionado caso a escolhida não responda.
 - **Interface bilíngue (PT / EN)** — seletor no topo para alternar a interface entre português e inglês (salvo no navegador), filtrando as vozes pelo idioma escolhido (no inglês, apenas vozes do Google) e selecionando automaticamente a primeira voz ao trocar.
-- **Painel de configurações** — sidebar lateral para personalizar frases por bloco, pausa extra entre blocos (em ms) e redução do silêncio no ponto final nas vozes do Google.
+- **Painel de configurações** — sidebar lateral para personalizar frases por bloco, pausa extra entre blocos (em ms) e suavização de pausas da pontuação (`Desativado`, `Suave` ou `Contínuo`) para reduzir os silêncios das vozes do Google em pontos e bullet points.
 - **Imagens do livro** — exibe imagens (`<img>`, `<figure>` e `<svg><image>`) com legenda e ampliação ao clicar (*lightbox*), sem que o TTS tente lê-las.
 - **Quadros de código no estilo Kindle** — exibe blocos de código (`<pre>`, `<figure><pre>` e classes comuns de EPUB) preservando indentação, quebras de linha, rótulo de linguagem e botão de copiar, além de destacar código inline (`<code>`, `<kbd>`, `<samp>`, `<tt>`) integrado à leitura.
 - **Navegação e progresso** — seletor de capítulos e contador de páginas estimadas (250 palavras por página).
@@ -78,7 +78,7 @@ A browser-based EPUB reader that reads books aloud using your device's built-in 
 - **Audio controls** — pick a voice and adjust speed, volume, and pitch.
 - **Automatic voice fallback** — automatically retries another voice in the active language if the selected one does not respond.
 - **Bilingual UI (PT / EN)** — top language selector to switch the interface between Portuguese and English (saved in the browser), filtering voices by language (Google voices only for English) and automatically selecting the first voice when switching.
-- **Settings sidebar** — side panel to customize sentences per block, extra pause between blocks (ms), and trailing period pause trimming for Google voices.
+- **Settings sidebar** — side panel to customize sentences per block, extra pause between blocks (ms), and punctuation pause smoothing (`Off`, `Soft`, or `Continuous`) to reduce long silences on Google voices at periods and bullet points.
 - **Book images** — renders images (`<img>`, `<figure>`, and `<svg><image>`) with captions and a click-to-enlarge lightbox, skipped by TTS.
 - **Kindle-style code blocks** — renders code blocks (`<pre>`, `<figure><pre>`, and common EPUB code classes) preserving indentation, line breaks, language label, and a copy button, plus inline code chips (`<code>`, `<kbd>`, `<samp>`, `<tt>`) integrated into prose reading.
 - **Navigation & progress** — chapter dropdown and estimated page counter (250 words per page).

@@ -1,9 +1,10 @@
 (function (global) {
   const STORAGE_KEY = 'reader-settings';
+  const VALID_MODES = new Set(['off', 'soft', 'continuous']);
   const DEFAULTS = {
     chunkSize: 1,
     sentencePause: 0,
-    trimPeriod: false
+    pauseMode: 'off'
   };
 
   function clamp(val, min, max, fallback) {
@@ -15,10 +16,17 @@
   function load() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      let pauseMode = DEFAULTS.pauseMode;
+      if (VALID_MODES.has(raw.pauseMode)) {
+        pauseMode = raw.pauseMode;
+      } else if (raw.trimPeriod === true) {
+        /* migra configuração anterior de quem já tentou reduzir pausas */
+        pauseMode = 'continuous';
+      }
       return {
         chunkSize: Math.round(clamp(raw.chunkSize, 1, 6, DEFAULTS.chunkSize)),
         sentencePause: Math.round(clamp(raw.sentencePause, 0, 1500, DEFAULTS.sentencePause) / 50) * 50,
-        trimPeriod: Boolean(raw.trimPeriod)
+        pauseMode
       };
     } catch {
       return { ...DEFAULTS };
@@ -42,7 +50,13 @@
     $('set-chunk-val').textContent = t('setChunkVal')(state.chunkSize);
     $('set-pause').value = state.sentencePause;
     $('set-pause-val').textContent = state.sentencePause + ' ms';
-    $('set-trim-period').checked = state.trimPeriod;
+    const modeSel = $('set-pause-mode');
+    modeSel.replaceChildren(
+      new Option(t('setPauseModeOff'), 'off'),
+      new Option(t('setPauseModeSoft'), 'soft'),
+      new Option(t('setPauseModeContinuous'), 'continuous')
+    );
+    modeSel.value = state.pauseMode;
   }
 
   function side(open) {
@@ -85,8 +99,9 @@
       save();
     };
 
-    $('set-trim-period').onchange = () => {
-      state.trimPeriod = $('set-trim-period').checked;
+    $('set-pause-mode').onchange = () => {
+      const val = $('set-pause-mode').value;
+      state.pauseMode = VALID_MODES.has(val) ? val : DEFAULTS.pauseMode;
       save();
       scheduleRestart();
     };
